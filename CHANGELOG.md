@@ -6,10 +6,12 @@ includes the underlying upstream commit when known.
 
 ## Unreleased
 
-- Swap a pane with its neighbor from the keyboard. Bind `swap_split` with
-  `left`, `right`, `up`, `down`, `previous` or `next`, or use the command
-  palette. The layout, the pane sizes and the focus stay, and undo swaps the
-  panes back.
+### Splits
+
+- Swap a pane with its neighbor from the keyboard (GhostWin only). Bind
+  `swap_split` with `left`, `right`, `up`, `down`, `previous` or `next`, or use
+  the command palette. The layout, the pane sizes and the focus stay, and undo
+  swaps the panes back.
 
 ## win-v1.4.2 — 2026-12-18
 

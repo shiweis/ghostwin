@@ -196,7 +196,7 @@ GhostWin has no telemetry and collects no data about you. The
 - Toggle split zoom, equalize all splits
 - Independent split tree per tab
 - Drag a pane by its grip to another pane, tab or window
-- Swap a pane with its neighbor from the keyboard (`swap_split`)
+- Swap a pane with its neighbor from the keyboard (`swap_split`, GhostWin only)
 
 **Security**
 - Paste protection: unsafe/multi-line pastes prompt before reaching the
@@ -370,7 +370,7 @@ share the merge direction equally, and splits inside each tab keep their sizes.
 | Focus pane in a direction | `Ctrl+Alt+Arrow` |
 | Focus next pane | `Win+Ctrl+]` |
 | Focus previous pane | `Win+Ctrl+[` |
-| Swap pane with a neighbor | Configurable (`swap_split:left`, `right`, `up`, `down`, `previous` or `next`) |
+| Swap pane with a neighbor (GhostWin only) | Configurable (`swap_split:left`, `right`, `up`, `down`, `previous` or `next`) |
 | Toggle split zoom | `Ctrl+Shift+Enter` |
 | Resize split | `Win+Ctrl+Shift+Arrow`, or mouse drag on divider |
 | Equalize splits | Configurable (`equalize_splits`) |

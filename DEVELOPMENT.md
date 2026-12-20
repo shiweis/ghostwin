@@ -757,7 +757,7 @@ costly to retire.
 - **`swap_split`.** Swaps the focused pane with a neighbor and keeps the layout.
   Code: `src/input/Binding.zig`, `src/input/command.zig`, `swap` in
   `src/datastruct/split_tree.zig`, `swapSplit` in
-  `src/apprt/win32/Window.zig`, `swap` in `src/apprt/gtk/class/split_tree.zig`.
+  `src/apprt/win32/Window.zig`.
   Users depend on: the binding action name and its directions, and the
   **Swap Split** command palette entries.
 - **`reset_mouse_reporting`.** Clears mouse tracking that an application left

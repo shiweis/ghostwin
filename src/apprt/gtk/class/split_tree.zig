@@ -407,26 +407,6 @@ pub const SplitTree = extern struct {
         return true;
     }
 
-    /// Swap the active surface with the one that `with` leads to. The
-    /// layout and the focus stay. Returns false if there is no such surface.
-    pub fn swap(self: *Self, with: Surface.Tree.Goto) bool {
-        const alloc = Application.default().allocator();
-        const tree = self.getTree() orelse return false;
-        const active = self.getActiveSurfaceHandle() orelse return false;
-        const target = (tree.goto(alloc, active, with) catch |err| switch (err) {
-            error.OutOfMemory => return false,
-        }) orelse return false;
-        if (active == target) return false;
-
-        var new_tree = tree.swap(alloc, active, target) catch |err| {
-            log.warn("unable to swap splits: {}", .{err});
-            return false;
-        };
-        defer new_tree.deinit();
-        self.setTree(&new_tree);
-        return true;
-    }
-
     /// Move the source split onto the target split in a given direction.
     /// The target split must be located within this tree.
     pub fn moveSplit(

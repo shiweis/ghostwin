@@ -657,7 +657,9 @@ pub const Action = union(enum) {
     ///
     /// This does nothing if there is no split in that direction.
     ///
-    /// Not implemented on macOS.
+    /// GhostWin only: upstream Ghostty does not have this action, and it is
+    /// implemented on Windows only. It may change or be removed if upstream
+    /// adds its own.
     swap_split: SplitFocusDirection,
 
     /// Focus on either the previous window or the next one ('previous', 'next')

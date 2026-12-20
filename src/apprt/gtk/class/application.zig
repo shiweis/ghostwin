@@ -720,8 +720,6 @@ pub const Application = extern struct {
 
             .goto_split => return Action.gotoSplit(target, value),
 
-            .swap_split => return Action.swapSplit(target, value),
-
             .goto_window => return Action.gotoWindow(value),
 
             .goto_tab => return Action.gotoTab(target, value),
@@ -832,6 +830,7 @@ pub const Application = extern struct {
             .check_for_updates,
             .undo,
             .redo,
+            .swap_split,
             => {
                 log.warn("unimplemented action={}", .{action});
                 return false;
@@ -2344,35 +2343,6 @@ const Action = struct {
                     .down => .{ .spatial = .down },
                     .left => .{ .spatial = .left },
                     .right => .{ .spatial = .right },
-                });
-            },
-        }
-    }
-
-    pub fn swapSplit(
-        target: apprt.Target,
-        with: apprt.action.GotoSplit,
-    ) bool {
-        switch (target) {
-            .app => return false,
-            .surface => |core| {
-                // See gotoSplit for why this isn't a widget action.
-                const surface = core.rt_surface.surface;
-                const tree = ext.getAncestor(
-                    SplitTree,
-                    surface.as(gtk.Widget),
-                ) orelse {
-                    log.warn("surface is not in a split tree, ignoring swap_split", .{});
-                    return false;
-                };
-
-                return tree.swap(switch (with) {
-                    .previous => .previous,
-                    .next => .next,
-                    .up => .{ .spatial_unwrapped = .up },
-                    .down => .{ .spatial_unwrapped = .down },
-                    .left => .{ .spatial_unwrapped = .left },
-                    .right => .{ .spatial_unwrapped = .right },
                 });
             },
         }
