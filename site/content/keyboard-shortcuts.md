@@ -165,7 +165,7 @@ them:
 | `swap_split:next`           | Swaps the pane with another one (GhostWin only)        |
 | `goto_window:next`          | Switches to the next {{name}} window                   |
 | `toggle_background_opacity` | Switches a translucent window to opaque and back       |
-| `reset_mouse_reporting`     | Recovers the mouse after a crashed full-screen program |
+| `reset_mouse_reporting`     | Resets the mouse after a program crash (GhostWin only) |
 | `check_for_updates`         | Looks for a newer release now                          |
 
 The full list of actions and the binding syntax are in the

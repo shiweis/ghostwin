@@ -835,6 +835,9 @@ pub const Action = union(enum) {
     ///
     /// This preserves the screen and scrollback. Unlike toggling mouse
     /// reporting off, applications can request mouse reporting again normally.
+    ///
+    /// GhostWin only: upstream Ghostty does not have this action. It may
+    /// change or be removed if upstream adds its own.
     reset_mouse_reporting,
 
     /// Toggle the command palette.

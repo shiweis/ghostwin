@@ -518,7 +518,8 @@ The zsh prompt disables mouse tracking left behind by crashed programs or SSH
 disconnects. Running applications can still enable mouse support normally.
 For immediate recovery, open the command palette with `Ctrl+Shift+P` and select
 **Reset Mouse Reporting**, or bind the `reset_mouse_reporting` action. This
-preserves terminal contents and history.
+preserves terminal contents and history. The action is GhostWin only: upstream
+Ghostty does not have it.
 
 ### Windows transparency
 
