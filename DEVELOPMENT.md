@@ -745,6 +745,23 @@ below exist only here. Keep such a feature when it is a real quality-of-life
 gain. When an upstream merge brings the same capability with different
 behavior or names, adopt upstream's version and retire the fork's.
 
+A new feature of this kind must meet these rules:
+
+- **Off by default.** It adds no default keybind, no config option and no
+  permanent UI. Command palette entries are fine.
+- **Labeled.** Where users read about it (the action's documentation in
+  `src/input/Binding.zig`, the README, the site and the changelog), say that
+  it is GhostWin only, that upstream Ghostty does not have it, and that it may
+  change or be removed if upstream adds its own.
+- **No code in the macOS or GTK apps.** Upstream maintains `macos/` and
+  `src/apprt/gtk/`. This project does not ship those apps and its CI does not
+  build them, so code added there is untested and only causes conflicts on
+  upstream merges. The one exception is what shared code needs to compile,
+  such as adding a new action to the "Unimplemented" list in
+  `src/apprt/gtk/class/application.zig`. Shared core files that the Windows
+  app uses, such as `src/input/Binding.zig` and
+  `src/datastruct/split_tree.zig`, can take small additions.
+
 Each entry names the code and what users can come to depend on, because a
 binding action or config value in someone's config is what makes a feature
 costly to retire.
