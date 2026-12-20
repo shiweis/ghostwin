@@ -771,6 +771,12 @@ costly to retire.
   Code: `mergeTabs` in `src/apprt/win32/Window.zig`, selection and buttons in
   `src/apprt/win32/TabOverview.zig`.
   Users depend on: the overview buttons only. No action or config option.
+- **`swap_split`.** Swaps the focused pane with a neighbor and keeps the layout.
+  Code: `src/input/Binding.zig`, `src/input/command.zig`, `swap` in
+  `src/datastruct/split_tree.zig`, `swapSplit` in
+  `src/apprt/win32/Window.zig`.
+  Users depend on: the binding action name and its directions, and the
+  **Swap Split** command palette entries.
 - **`reset_mouse_reporting`.** Clears mouse tracking that an application left
   behind, keeping the screen and scrollback.
   Code: `src/input/Binding.zig`, `src/input/command.zig`, `src/Surface.zig`.

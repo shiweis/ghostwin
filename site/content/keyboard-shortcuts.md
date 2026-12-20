@@ -162,6 +162,7 @@ them:
 | `toggle_quick_terminal`     | Shows or hides the quick terminal                      |
 | `toggle_tab_overview`       | Opens the searchable tab list                          |
 | `equalize_splits`           | Gives every pane in the tab the same share             |
+| `swap_split:next`           | Swaps the pane with another one (GhostWin only)        |
 | `goto_window:next`          | Switches to the next {{name}} window                   |
 | `toggle_background_opacity` | Switches a translucent window to opaque and back       |
 | `reset_mouse_reporting`     | Recovers the mouse after a crashed full-screen program |
