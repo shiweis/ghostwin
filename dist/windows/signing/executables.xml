@@ -7,6 +7,9 @@
   programs. The console launcher, ghostwin.com, travels under a name that
   ends in .exe and gets its name back afterwards.
 
+  The signature takes no description: SignPath writes its own for an
+  open-source organization and refuses a configuration that sets one.
+
   SignPath holds the configuration that is in force. This file is the copy
   under review: change it here first, then in the SignPath project.
 -->
@@ -16,10 +19,10 @@
   </parameters>
   <zip-file>
     <pe-file path="ghostwin.exe" product-name="GhostWin" product-version="${productVersion}">
-      <authenticode-sign description="GhostWin" description-url="https://ghostwin.dev" />
+      <authenticode-sign />
     </pe-file>
     <pe-file path="ghostwin-launcher.exe">
-      <authenticode-sign description="GhostWin" description-url="https://ghostwin.dev" />
+      <authenticode-sign />
     </pe-file>
   </zip-file>
 </artifact-configuration>

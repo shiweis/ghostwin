@@ -6,6 +6,9 @@
   installer that it built around the signed programs, as a workflow
   artifact, which GitHub delivers as a ZIP.
 
+  The signature takes no description: SignPath writes its own for an
+  open-source organization and refuses a configuration that sets one.
+
   SignPath holds the configuration that is in force. This file is the copy
   under review: change it here first, then in the SignPath project.
 -->
@@ -15,7 +18,7 @@
   </parameters>
   <zip-file>
     <pe-file path="ghostwin-x64-*-setup.exe" product-name="GhostWin" product-version="${productVersion}">
-      <authenticode-sign description="GhostWin Setup" description-url="https://ghostwin.dev" />
+      <authenticode-sign />
     </pe-file>
   </zip-file>
 </artifact-configuration>
