@@ -42,6 +42,16 @@ try {
         Assert-Throws { & $verify -Path $signed } 'is not valid' "an untrusted signature on $name, release"
     }
 
+    # The release workflow has the launcher signed under a name that ends
+    # in .exe and gives it its own name afterwards. The signature covers
+    # the content, not the name.
+    $renamed = Join-Path $work 'renamed.com'
+    Copy-Item -LiteralPath (Join-Path $work 'signed.exe') -Destination $renamed
+    $line = & $verify -Path $renamed -Mode test
+    if ("$line" -notmatch "^renamed\.com: .*signed by 'GhostWin signature test'") {
+        throw "A file renamed after signing was reported as: $line"
+    }
+
     # One file out of several fails the whole call.
     Assert-Throws { & $verify -Path (Join-Path $work 'signed.exe'), $unsigned -Mode test } 'unsigned\.exe is not signed' 'one unsigned file among signed ones'
 
