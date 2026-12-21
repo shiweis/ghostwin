@@ -129,6 +129,14 @@ A file for [guiding coding agents](https://agents.md/).
   deleted; Windows lets the directory of a running version be renamed and
   emptied. After changing the installer, run `test/win32/test_installer.ps1`
   under both PowerShell engines.
+- Stable releases are signed through SignPath once the repository variable
+  `SIGNPATH_SIGN` is `true`; see "Code signing" in `DEVELOPMENT.md`. Sign only
+  GhostWin's own programs and the installer, never Microsoft's console
+  runtime, and never a tip build. The artifact configurations in
+  `dist/windows/signing/` are copies of the ones in the SignPath project;
+  change both. After changing `dist/windows/verify-signature.ps1`, run
+  `test/win32/test_verify_signature.ps1` under both PowerShell engines.
+  Approving a signing request is a maintainer operation.
 - winget and Scoop manifests come from the templates in
   `dist/windows/packaging/`. Never change the package names
   (`shiweis.GhostWin`, `ghostwin`). Run `test/win32/test_listings.ps1` without

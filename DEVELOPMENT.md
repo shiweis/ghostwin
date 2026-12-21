@@ -363,7 +363,8 @@ change.
 3. Windows Release checks the tag and the changelog section, runs Windows CI
    on the tag and publishes the release with the installer, the ZIP,
    `SHA256SUMS.txt` and `update.json`. With **draft** ticked it stops at a draft: read it and
-   publish it. Until then no user sees it.
+   publish it. Until then no user sees it. While signing is on, the run
+   waits twice for an approval in SignPath; see [Code signing](#code-signing).
 4. Publishing the release, either way, deploys <https://ghostwin.dev> again
    so that it names the new version.
 
@@ -401,6 +402,53 @@ above apart from the 7 days for that fix, run Windows Promote. Otherwise create
 section, run the Windows CI workflow by hand on the branch, tag the branch, and
 merge the tag back into `main` so that tip versions move past it. Delete the
 branch after the merge.
+
+### Code signing
+
+Stable releases are to be signed through the
+[SignPath Foundation](https://signpath.org/), which accepted GhostWin on
+2026-12-21. Signing is off until the repository variable `SIGNPATH_SIGN` is
+`true`; a release is unsigned until then. Tip builds are never signed,
+because a person approves every signature.
+
+With signing on, the **Sign** job of Windows Release runs between CI and the
+release. It sends `ghostwin.exe` and `ghostwin.com` to SignPath, packs the
+ZIP and the installer again around the signed programs, sends the installer,
+writes `SHA256SUMS.txt` and `update.json` from the final files, and installs
+and removes the signed installer on the runner. `conpty.dll` and
+`OpenConsole.exe` stay as Microsoft built and signed them, and the
+uninstaller that Inno Setup generates is not signed. Nothing is compiled a
+second time.
+
+Each of the two requests waits up to two hours for an approver: open the
+request in SignPath, compare it with the run and approve it. A request that
+runs out of time fails the job; run the failed job again.
+
+`dist/windows/verify-signature.ps1` is the check that the job applies to
+every signed file: a valid signature inside the file, made by SignPath
+Foundation, with a timestamp. `test/win32/test_verify_signature.ps1` tests
+it with a certificate made for the run.
+
+The SignPath project needs:
+
+- the trusted build system GitHub.com and this repository's URL;
+- two artifact configurations with the slugs `executables` and `installer`,
+  copied from `dist/windows/signing/`. Change them in the repository first;
+- the signing policies `test-signing` and `release-signing`, with the CI
+  user as submitter.
+
+The repository needs the variable `SIGNPATH_ORGANIZATION_ID`, the secret
+`SIGNPATH_API_TOKEN` (the CI user's token) and, when the project's slug is
+not `ghostwin`, the variable `SIGNPATH_PROJECT_SLUG`.
+
+To try a change to the signing steps without a release, run the workflow on
+the branch as a signing test. It signs a development build with SignPath's
+test certificate, which no machine trusts, needs no approval and publishes
+nothing; the files are in the run's `windows-package-signed` artifact:
+
+```bash
+gh workflow run windows-release.yml --ref <branch> -f signing-test=true
+```
 
 ### Package managers
 

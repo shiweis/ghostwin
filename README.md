@@ -128,10 +128,11 @@ Code signing and winget and Scoop listings are
 
 ### Code signing policy
 
-Releases are not signed yet. GhostWin is applying to the
-[SignPath Foundation](https://signpath.org/) for code signing of stable
-releases. The [code signing policy](https://ghostwin.dev/code-signing/) says
-what will be signed and who approves it.
+Releases are not signed yet. The
+[SignPath Foundation](https://signpath.org/) has accepted GhostWin for code
+signing of stable releases, and signing is being set up. The
+[code signing policy](https://ghostwin.dev/code-signing/) says what will be
+signed and who approves it.
 
 GhostWin has no telemetry and collects no data about you. The
 [privacy policy](https://ghostwin.dev/privacy/) lists when it uses the network.
