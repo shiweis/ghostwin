@@ -438,8 +438,15 @@ The SignPath project needs:
   user as submitter.
 
 The repository needs the variable `SIGNPATH_ORGANIZATION_ID`, the secret
-`SIGNPATH_API_TOKEN` (the CI user's token) and, when the project's slug is
-not `ghostwin`, the variable `SIGNPATH_PROJECT_SLUG`.
+`SIGNPATH_API_TOKEN` (the CI user's token), the
+[SignPath GitHub App](https://github.com/apps/signpath) installed on it and,
+when the project's slug is not `ghostwin`, the variable
+`SIGNPATH_PROJECT_SLUG`.
+
+SignPath holds `ghostwin.exe` to the product name GhostWin and to its own
+product version. It cannot do that for the installer, whose version
+resource Inno Setup pads with spaces, so the Sign job checks the installer's
+name and version itself. The launcher has no version resource.
 
 To try a change to the signing steps without a release, run the workflow on
 the branch as a signing test. It signs a development build with SignPath's

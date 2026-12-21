@@ -91,9 +91,10 @@ jobs:
   # conpty.dll and OpenConsole.exe stay as Microsoft built and signed them.
   # Nothing is compiled a second time.
   #
-  # Needs the variable SIGNPATH_ORGANIZATION_ID and the secret
-  # SIGNPATH_API_TOKEN, the token of the SignPath user that submits the
-  # requests. The artifact configurations are in dist/windows/signing/.
+  # Needs the variable SIGNPATH_ORGANIZATION_ID, the secret
+  # SIGNPATH_API_TOKEN (the token of the SignPath user that submits the
+  # requests) and SignPath's GitHub App on this repository. The artifact
+  # configurations are in dist/windows/signing/.
   sign:
     name: Sign
     needs: ci
@@ -175,7 +176,6 @@ jobs:
 
       # Compiles with the Inno Setup of the runner image, as CI does.
       - name: Pack
-        id: pack
         shell: pwsh
         run: |
           $version = .\dist\windows\package.ps1 -Stage pack -WorkDir "$env:RUNNER_TEMP\package-work" -OutDir package `
@@ -183,7 +183,12 @@ jobs:
             -RequireInstaller | Select-Object -Last 1
           New-Item -ItemType Directory unsigned-installer | Out-Null
           Move-Item -Path package\*-setup.exe -Destination unsigned-installer
-          "version=$version" >> $env:GITHUB_OUTPUT
+          # SignPath cannot hold the installer to a product name and version:
+          # Inno Setup pads both with spaces. So they are checked here.
+          $info = (Get-Item unsigned-installer\*-setup.exe).VersionInfo
+          if ("$($info.ProductName)".Trim() -cne 'GhostWin' -or "$($info.ProductVersion)".Trim() -cne $version) {
+            throw "The installer says it is '$($info.ProductName)' $($info.ProductVersion), not GhostWin $version."
+          }
 
       - name: Upload the installer
         id: upload-installer
@@ -203,8 +208,6 @@ jobs:
           signing-policy-slug: ${{ env.SIGNING_POLICY }}
           artifact-configuration-slug: installer
           github-artifact-id: ${{ steps.upload-installer.outputs.artifact-id }}
-          parameters: |
-            productVersion: "${{ steps.pack.outputs.version }}"
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 7200
           output-artifact-directory: signed-installer
