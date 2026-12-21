@@ -95,9 +95,10 @@ updates GhostWin without closing open sessions; they keep the old version
 until you close them.
 
 **Portable ZIP:** download `ghostwin-x64-<version>.zip`, extract it to any
-folder and run `ghostwin.exe`. Keep `ghostwin.exe`, `conpty.dll`,
-`OpenConsole.exe` and the `share\` folder together. GhostWin loads its console
-host, color themes and shell integration from beside the executable.
+folder and run `ghostwin.exe`. Keep `ghostwin.exe`, `ghostwin.com`,
+`conpty.dll`, `OpenConsole.exe` and the `share\` folder together. GhostWin
+loads its console host, color themes and shell integration from beside the
+executable.
 
 The files are not code-signed yet, so Windows may show a SmartScreen warning
 the first time. To continue, choose "More info", then "Run anyway". To check
@@ -303,6 +304,11 @@ PowerShell prompt injection, and hidden-window visibility. See the
   other text styles are not reported
 - The installer and the portable ZIP are not code-signed; signing and winget and
   Scoop listings are planned
+- Command-line actions such as `ghostwin +list-themes` and `ghostwin +version`
+  run through `ghostwin.com`, a console launcher beside `ghostwin.exe`, because
+  PowerShell and cmd do not wait for a GUI program. Type `ghostwin` without
+  `.exe`: with `ghostwin.exe +list-themes` the prompt returns while the action
+  still runs, and both read the keyboard
 - Terminal-supplied HTTP(S)/mailto links open directly; custom protocols require
   confirmation. Untrusted paths and `file:` URLs are blocked until Windows has
   safe canonical-file classification. GhostWin-generated text/HTML exports still open.

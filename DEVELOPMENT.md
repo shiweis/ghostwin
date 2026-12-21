@@ -202,14 +202,42 @@ The ZIP is written to `dist/windows/ghostwin-x64-<version>.zip`, with
 calls `dist/windows/package.ps1`, the script CI runs. With Inno Setup 6
 installed it also writes `ghostwin-x64-<version>-setup.exe` (see
 [Installer](#installer)).
-Extract the ZIP anywhere, keeping `ghostwin.exe`, `conpty.dll`, and `OpenConsole.exe`
-together beside the bundled `share/` tree. The pinned Microsoft ConPTY backend
+Extract the ZIP anywhere, keeping `ghostwin.exe`, `ghostwin.com`, `conpty.dll`, and
+`OpenConsole.exe` together beside the bundled `share/` tree. `ghostwin.com` is
+the [console launcher](#console-launcher). The pinned Microsoft ConPTY backend
 is downloaded automatically when building the Windows app; its MIT license is
 included under `share/licenses/conpty/`.
 `share/terminfo/ghostty.terminfo` is the resource-directory sentinel; themes
 and automatic shell integration depend on that layout. Packaging does not
 install files under `%LOCALAPPDATA%`; that directory is used for configuration.
 Publishing is described under [Releases](#releases).
+
+### Console launcher
+
+`ghostwin.exe` is a GUI program, so that starting it opens no console window.
+PowerShell and cmd do not wait for a GUI program: after `ghostwin.exe +version`
+the prompt returns while the action still prints, and an interactive action
+such as `+list-themes` shares the keyboard with the shell. The build therefore
+also installs `ghostwin.com` (`src/apprt/win32/launcher.zig`), a console
+program. `PATHEXT` lists `.COM` before `.EXE`, so `ghostwin` in a shell runs
+it. It starts the `ghostwin.exe` beside it with the same command line. For a
+CLI action, which it detects with the code `ghostwin.exe` uses, it waits and
+returns the exit code; otherwise it returns at once. Visual Studio's
+`devenv.com` works the same way.
+
+- The Scoop manifest names `ghostwin.com` as the command. Scoop makes its shim
+  a GUI program when the target is one, and then an action prints nothing.
+- The Run dialog would also find `ghostwin.com` on `PATH` and show a console
+  window first. The installer registers `ghostwin.exe` under `App Paths`, which
+  the Run dialog reads before `PATH`. A portable or Scoop copy has no such
+  entry.
+- `consoleAllocationPolicy` in the manifest would make the launcher
+  unnecessary, but needs Windows 11 24H2.
+
+`test/win32/test_cli_launcher.ps1` checks in a hidden console that a shell
+waits for an action and sees its exit code; run it under both PowerShell
+engines. `bash test/win32/ghostty_test.sh list_themes` drives the theme browser
+from cmd and PowerShell in a GhostWin window.
 
 ### Installer
 
@@ -222,6 +250,7 @@ image, 6.7.1 on 2026-12-17, and refuses to publish without an installer.
 ```
 %LOCALAPPDATA%\Programs\GhostWin\
   ghostwin.exe          stable path for shortcuts, PATH and taskbar pins
+  ghostwin.com          the console launcher, for `ghostwin +action` in a shell
   unins000.exe, .dat    the uninstaller
   app-<version>\        conpty.dll, OpenConsole.exe, share\ and LICENSE
 ```
@@ -233,8 +262,10 @@ beside itself, which is the portable layout.
 An update must not close a session. Windows cannot overwrite a running
 executable but can rename it, so Setup writes the new `app-<version>\`, renames
 the old `ghostwin.exe` to `ghostwin-<n>.old.exe` and writes the new one. A
-failed update puts the old executable back. Old versions are removed only once
-every `.old.exe` could be deleted, which Windows refuses while one runs. Do not
+failed update puts the old executable back. The launcher is replaced the same
+way, as `ghostwin-<n>.old.com`: it runs for as long as the action it started.
+Old versions are removed only once every `.old.exe` and `.old.com` could be
+deleted, which Windows refuses while one runs. Do not
 test for use by renaming the version directory: Windows allows that while its
 programs run, and then lets its other files be deleted.
 
@@ -532,6 +563,7 @@ bash test/win32/ghostty_test.sh visibility
 bash test/win32/ghostty_test.sh injected_text
 bash test/win32/ghostty_test.sh accessibility
 bash test/win32/ghostty_test.sh output_flood
+bash test/win32/ghostty_test.sh list_themes
 ```
 
 The resize test uses a file handshake. The overview test sends messages only

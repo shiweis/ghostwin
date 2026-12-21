@@ -330,6 +330,18 @@ jobs:
             }
           }
 
+      # A shell waits for `ghostwin +action` only through the console
+      # launcher. Needs a console, no desktop.
+      - name: Test the console launcher (5.1 and 7)
+        shell: pwsh
+        run: |
+          foreach ($engine in @("powershell.exe", "pwsh.exe")) {
+            & $engine -NoProfile -NonInteractive -ExecutionPolicy Bypass -File test/win32/test_cli_launcher.ps1
+            if ($LASTEXITCODE -ne 0) {
+              throw "Console launcher test failed under $engine"
+            }
+          }
+
       # Compiles with the Inno Setup of the runner image.
       - name: Test the installer (5.1 and 7)
         shell: pwsh
