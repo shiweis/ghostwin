@@ -105,12 +105,19 @@ A file for [guiding coding agents](https://agents.md/).
 - Create a local portable ZIP with `bash dist/windows/package.sh`. It builds
   and then runs `dist/windows/package.ps1`, the script CI uses. Published
   files come from CI, never from a local build.
-- Keep `ghostwin.exe`, `conpty.dll`, and `OpenConsole.exe` together beside the
-  `share/` tree in the packaged relative layout. Copy both console runtime
-  files alongside staged Windows test executables too. The pinned Microsoft
-  backend avoids query/reply loops in the inbox Windows console host.
+- Keep `ghostwin.exe`, `ghostwin.com`, `conpty.dll`, and `OpenConsole.exe`
+  together beside the `share/` tree in the packaged relative layout. Copy both
+  console runtime files alongside staged Windows test executables too. The
+  pinned Microsoft backend avoids query/reply loops in the inbox Windows
+  console host.
   `share/terminfo/ghostty.terminfo` is the resource-directory sentinel;
   omitting it causes bundled themes and shell integration discovery to fail.
+- `ghostwin.com` is the console launcher (`src/apprt/win32/launcher.zig`): a
+  shell waits for a CLI action such as `ghostwin +list-themes` only through
+  it. It must stay a console-subsystem program that shares the name of the
+  executable. After changing it or how a `+` action starts, run
+  `test/win32/test_cli_launcher.ps1` under both PowerShell engines and
+  `bash test/win32/ghostty_test.sh list_themes`.
 - The package script produces
   `dist/windows/ghostwin-x64-<version>.zip` and, when Inno Setup 6 is
   installed or `GHOSTWIN_ISCC` names its `ISCC.exe`,

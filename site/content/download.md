@@ -45,9 +45,10 @@ built.
 2. Extract the ZIP to any folder.
 3. Run `{{exe}}`.
 
-Keep `{{exe}}`, `conpty.dll`, `OpenConsole.exe` and the `share\` folder
-together. {{name}} loads its console host, color themes and shell integration
-from beside the executable, so moving the executable alone breaks them.
+Keep `{{exe}}`, `ghostwin.com`, `conpty.dll`, `OpenConsole.exe` and the
+`share\` folder together. {{name}} loads its console host, color themes and
+shell integration from beside the executable, so moving the executable alone
+breaks them.
 
 > **Version {{last_former_version}} and earlier** were published under the
 > project's former name, {{former_name}}. Their download is
@@ -71,6 +72,7 @@ for the machine or install the vendor's graphics driver.
 | File                            | Purpose                                                                                                     |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `{{exe}}`                       | The terminal.                                                                                               |
+| `ghostwin.com`                  | Runs commands such as `ghostwin +list-themes` in PowerShell or cmd, which do not wait for `{{exe}}` itself. |
 | `conpty.dll`, `OpenConsole.exe` | Microsoft's console host, bundled so terminal protocols behave the same on every supported Windows version. |
 | `share\`                        | Color themes, shell integration scripts and the terminfo entry.                                             |
 
