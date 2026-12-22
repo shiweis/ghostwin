@@ -271,8 +271,12 @@ pub fn threadExit(self: *OpenGL) void {
 
 /// Get the current size of the runtime surface.
 pub fn surfaceSize(self: *const OpenGL) !struct { width: u32, height: u32 } {
-    _ = self;
     if (comptime is_wgl) {
+        // While a pane's window changes its size, the picture covers the
+        // old and the new window.
+        if (self.windows_surface) |surface| {
+            if (surface.heldSize()) |size| return .{ .width = size.width, .height = size.height };
+        }
         // GL_VIEWPORT can still describe the previous frame while WM_SIZE
         // is in flight. Query the window associated with this thread's DC.
         const hdc = w32.wglGetCurrentDC() orelse return error.NoCurrentContext;

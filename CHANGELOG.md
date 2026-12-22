@@ -29,6 +29,18 @@ includes the underlying upstream commit when known.
   `swap_split` with `left`, `right`, `up`, `down`, `previous` or `next`, or use
   the command palette. The layout, the pane sizes and the focus stay, and undo
   swaps the panes back.
+- A divider inside another split follows the pointer when you drag it. With
+  three or more panes it moved to a different place, because its position was
+  calculated against the whole window. (#99)
+- The window behind GhostWin no longer shows for a moment while you drag a
+  divider. A pane that grows is drawn at its new size before it takes the
+  space. (#99)
+
+### Shell integration
+
+- The PowerShell prompt stays when a window or a pane is resized. It
+  disappeared until the next command, because GhostWin cleared it for the
+  shell to draw again, which PowerShell does not do. (#99)
 
 ## win-v1.4.2 — 2026-12-18
 

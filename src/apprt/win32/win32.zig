@@ -1209,6 +1209,8 @@ pub extern "uxtheme" fn SetWindowTheme(
     pszSubIdList: ?[*:0]const u16,
 ) callconv(.winapi) i32;
 
+/// Returns after the compositor's next pass.
+pub extern "dwmapi" fn DwmFlush() callconv(.winapi) i32;
 pub extern "dwmapi" fn DwmExtendFrameIntoClientArea(
     hWnd: HWND,
     pMarInset: *const MARGINS,

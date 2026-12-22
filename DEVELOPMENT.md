@@ -619,6 +619,7 @@ bash test/win32/ghostty_test.sh injected_text
 bash test/win32/ghostty_test.sh accessibility
 bash test/win32/ghostty_test.sh output_flood
 bash test/win32/ghostty_test.sh list_themes
+bash test/win32/ghostty_test.sh split_resize
 ```
 
 The resize test uses a file handshake. The overview test sends messages only
@@ -645,6 +646,11 @@ It does not replace a check with Narrator or NVDA.
 The output-flood test runs programs that change the title, folder, progress or
 mouse shape without a pause. It checks that the window keeps answering, closes
 promptly and ends up with the last title.
+The split-resize test resizes a window with three PowerShell panes and drags
+the inner divider with messages posted to its own window. It checks that each
+prompt stays, that the divider follows the pointer, and that the test's own
+magenta window behind GhostWin never shows through. It reads that from the
+screen, so the test window must not be covered while it runs.
 These tests use no desktop-global keyboard/mouse injection. The harness stages the
 app under Windows `%TEMP%`. The `resize` and `window_properties` cases also
 avoid global input. Each test removes its working directory under `%TEMP%`
