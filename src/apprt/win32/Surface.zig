@@ -208,6 +208,12 @@ opaque_fallback: std.atomic.Value(OpaqueFallback) = .init(.idle),
 /// Last successfully presented client extent, published by the renderer.
 presented_size: std.atomic.Value(u64) = .init(0),
 
+/// The extent of the picture the renderer must produce in place of the
+/// client size of this pane's window, published by the UI thread while the
+/// window changes its size. Zero when the client size applies. See
+/// beginResize.
+held_size: std.atomic.Value(u64) = .init(0),
+
 /// Themed scrollbar (custom layered-popup overlay).
 /// Created lazily after the surface HWND exists.
 scrollbar: ?*Scrollbar = null,
@@ -2888,6 +2894,124 @@ pub fn handleResize(self: *Surface, width: u32, height: u32) void {
         // just wake the renderer asynchronously.
         self.core_surface.renderer_thread.wakeup.notify() catch {};
     }
+}
+
+pub const Extent = struct {
+    width: u32,
+    height: u32,
+
+    fn pack(self: Extent) u64 {
+        return (@as(u64, self.width) << 32) | self.height;
+    }
+
+    /// The smallest extent that covers both.
+    fn cover(self: Extent, other: Extent) Extent {
+        return .{ .width = @max(self.width, other.width), .height = @max(self.height, other.height) };
+    }
+};
+
+/// The extent the renderer must draw in place of the window's client size.
+/// Called on the renderer thread.
+pub fn heldSize(self: *const Surface) ?Extent {
+    const extent = self.held_size.load(.acquire);
+    if (extent == 0) return null;
+    return .{ .width = @intCast(extent >> 32), .height = @truncate(extent) };
+}
+
+fn clientExtent(self: *const Surface) ?Extent {
+    const hwnd = self.hwnd orelse return null;
+    var rect: w32.RECT = undefined;
+    if (w32.GetClientRect(hwnd, &rect) == 0) return null;
+    if (rect.right <= rect.left or rect.bottom <= rect.top) return null;
+    return .{ .width = @intCast(rect.right - rect.left), .height = @intCast(rect.bottom - rect.top) };
+}
+
+/// Whether this size is larger than the pane's window in either direction.
+pub fn growsTo(self: *const Surface, width: u32, height: u32) bool {
+    const client = self.clientExtent() orelse return false;
+    return width > client.width or height > client.height;
+}
+
+/// Prepares this pane for a new window size so that the desktop never
+/// shows through it. endResize must follow once the window has the size.
+///
+/// The parent window has no surface of its own, so the desktop shows
+/// wherever a pane's window has no picture. The picture is anchored at the
+/// top left of the window and has the size of the last frame, and the
+/// compositor gets a new frame and a new window rectangle separately, in
+/// either order. So from here until endResize the renderer draws the
+/// picture large enough for both the old and the new window. A pane that
+/// grows starts drawing it now; move its window once waitForHeldFrame has
+/// seen the frame.
+///
+/// Returns whether the picture shrinks at endResize. The compositor must
+/// have the new rectangle before that; see Window.layoutSplits.
+pub fn beginResize(self: *Surface, width: u32, height: u32) bool {
+    if (!self.core_surface_ready) return false;
+    // A live resize waits for its frames in handleResize.
+    if (self.in_live_resize) return false;
+    const hwnd = self.hwnd orelse return false;
+    if (w32.GetWindowLongW(hwnd, w32.GWL_STYLE) & w32.WS_VISIBLE_STYLE == 0) return false;
+    const client = self.clientExtent() orelse return false;
+    const target: Extent = .{ .width = width, .height = height };
+    if (target.pack() == client.pack()) return false;
+    // Without a current picture the renderer is not drawing this pane, and
+    // waiting for it would only delay the layout.
+    if (!self.hasPresentedFrame()) return false;
+
+    const held = client.cover(target);
+    self.held_size.store(held.pack(), .release);
+    if (held.pack() != client.pack()) {
+        if (self.frame_event) |event| _ = w32.ResetEvent(event);
+        // The terminal gets its new size now; the window follows.
+        self.handleResize(width, height);
+    }
+    return held.pack() != target.pack();
+}
+
+/// Waits until the renderer has presented the picture beginResize asked
+/// for, for at most `timeout_ms`, so that a renderer that is busy delays
+/// the layout but never stops it.
+pub fn waitForHeldFrame(self: *Surface, timeout_ms: u32) void {
+    const held = self.held_size.load(.acquire);
+    if (held == 0) return;
+    const event = self.frame_event orelse return;
+    const slice_ms = 2;
+    var waited: u32 = 0;
+    while (self.presented_size.load(.acquire) != held and waited < timeout_ms) : (waited += slice_ms) {
+        // The event also reports frames of the previous size.
+        _ = w32.WaitForSingleObject(event, slice_ms);
+        _ = w32.ResetEvent(event);
+    }
+}
+
+/// Ends beginResize: the picture has the size of the window again.
+pub fn endResize(self: *Surface) void {
+    const held = self.held_size.swap(0, .acq_rel);
+    if (held == 0 or !self.core_surface_ready) return;
+    const client = self.clientExtent() orelse return;
+    if (held != client.pack()) self.core_surface.renderer_thread.wakeup.notify() catch {};
+}
+
+test "a held size replaces the client size until the resize ends" {
+    const testing = std.testing;
+    var surface: Surface = .{ .app = undefined };
+    try testing.expectEqual(@as(?Extent, null), surface.heldSize());
+    // Without a core surface there is no picture to hold.
+    try testing.expect(!surface.beginResize(640, 480));
+    try testing.expectEqual(@as(?Extent, null), surface.heldSize());
+    surface.waitForHeldFrame(1000);
+
+    const held: Extent = .{ .width = 640, .height = 480 };
+    surface.held_size.store(held.pack(), .release);
+    try testing.expectEqual(@as(?Extent, held), surface.heldSize());
+    surface.endResize();
+    try testing.expectEqual(@as(?Extent, null), surface.heldSize());
+
+    // A window that grows in one direction and shrinks in the other needs a
+    // picture that covers both.
+    const cover = (Extent{ .width = 300, .height = 500 }).cover(.{ .width = 400, .height = 200 });
+    try testing.expectEqual(Extent{ .width = 400, .height = 500 }, cover);
 }
 
 /// Handle WM_DPICHANGED.

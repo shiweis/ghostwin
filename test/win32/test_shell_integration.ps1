@@ -127,7 +127,10 @@ $cwd = [Uri]::EscapeDataString(((Get-Location).ProviderPath -replace '\\', '/'))
 $hostname = [System.Net.Dns]::GetHostName()
 $leaf = Split-Path -Leaf (Get-Location)
 Assert-True ($firstPrompt -eq 'ghostty-test> ' -and $secondPrompt -eq $firstPrompt) 'original prompt text is preserved'
-Assert-True ($firstOutput.StartsWith($esc + ']133;A' + $bel)) 'first prompt starts with a real ESC semantic marker'
+Assert-True ($firstOutput.StartsWith($esc + ']133;A;')) 'first prompt starts with a real ESC semantic marker'
+# PowerShell does not redraw its prompt after a resize, so the terminal must
+# not clear it then.
+Assert-True ($firstOutput.StartsWith($esc + ']133;A;redraw=0' + $bel) -and $secondOutput.Contains($esc + ']133;A;redraw=0' + $bel)) 'every prompt tells the terminal that the shell does not redraw it'
 Assert-True ($firstOutput.Contains($esc + '[5 q') -and -not $firstOutput.Contains($esc + '[6 q')) 'generated blinking cursor feature emits DECSCUSR 5'
 Assert-True ($steadyOutput.Contains($esc + '[6 q') -and -not $steadyOutput.Contains($esc + '[5 q')) 'generated steady cursor feature emits DECSCUSR 6'
 Assert-True ($blinkEnterOutput -eq ($esc + ']133;C' + $bel + $esc + '[0 q')) 'blinking cursor restores the default before command execution'

@@ -133,6 +133,7 @@ is_quick_terminal: bool = false,
 dragging_split: bool = false,
 drag_split_handle: SplitTree(Surface).Node.Handle = .root,
 drag_split_layout: SplitTree(Surface).Split.Layout = .horizontal,
+/// The area of the split whose divider is dragged, in client coordinates.
 drag_start_rect: w32.RECT = .{ .left = 0, .top = 0, .right = 0, .bottom = 0 },
 
 /// True after the last tab has been closed and WM_CLOSE has been posted.
@@ -2195,7 +2196,7 @@ fn prepareTabReveal(self: *Window, idx: usize) bool {
     if (!hidden) return true;
 
     // Size and present hidden children before removing the outgoing frame.
-    self.layoutNode(tree, tree.zoomed orelse .root, self.surfaceRect(), false);
+    self.layoutNode(tree, tree.zoomed orelse .root, self.surfaceRect(), false, .place);
     if (self.tabFramesReady(idx)) return true;
     it = tree.iterator();
     while (it.next()) |entry| {
@@ -2264,7 +2265,7 @@ pub fn layoutSplits(self: *Window) void {
     const tree = self.tab_trees[self.active_tab];
     const rect = self.surfaceRect();
     if (self.pending_tab_reveal != null) {
-        self.layoutNode(tree, tree.zoomed orelse .root, rect, false);
+        self.layoutNode(tree, tree.zoomed orelse .root, rect, false, .place);
         return;
     }
     if (tree.zoomed) |zoomed_handle| {
@@ -2287,8 +2288,39 @@ pub fn layoutSplits(self: *Window) void {
         self.applyBackgroundBlur();
         return;
     }
-    self.layoutNode(tree, .root, rect, true);
-    self.updateChromeRegion();
+    // This window has no surface of its own: where neither a pane nor a
+    // divider has a picture, the desktop shows. The compositor gets a
+    // picture and the rectangle of its window separately, so every place
+    // gets its new picture before the old one leaves:
+    // 1. each pane holds a picture that covers its old and its new window;
+    //    a pane that grows draws it and is then moved, over the pane and
+    //    the divider that give up the space;
+    // 2. the dividers are painted in their new places, under the panes that
+    //    still cover them;
+    // 3. the panes that shrink are moved and uncover the dividers;
+    // 4. once the compositor has the rectangles, the pictures shrink.
+    var held: LayoutHeld = .{};
+    if (self.isVisible()) {
+        self.layoutNode(tree, .root, rect, true, .{ .hold = &held });
+        if (held.any) self.layoutNode(tree, .root, rect, true, .grow);
+    }
+    // While another tab is still on screen, its panes are the ones to cut
+    // out of the dividers' window, and only their windows say where.
+    const planned = (self.displayedTabIndex() orelse self.active_tab) == self.active_tab;
+    if (planned) {
+        self.updateChromeRegionFor(.planned);
+        if (self.chrome_hwnd) |chrome| {
+            // Now, not with the next paint message.
+            _ = w32.UpdateWindow(chrome);
+            _ = w32.GdiFlush();
+        }
+    }
+    self.layoutNode(tree, .root, rect, true, .place);
+    if (!planned) self.updateChromeRegion();
+    if (held.any) {
+        if (held.shrinks) _ = w32.DwmFlush();
+        self.layoutNode(tree, .root, rect, true, .release);
+    }
     self.applyBackgroundBlur();
 }
 
@@ -2339,6 +2371,19 @@ fn updateDragHandles(self: *Window) void {
 }
 
 fn updateChromeRegion(self: *Window) void {
+    self.updateChromeRegionFor(.actual);
+}
+
+const ChromePanes = enum {
+    /// Where the pane windows are.
+    actual,
+    /// Where the layout of the active tab is about to put them.
+    planned,
+};
+
+/// Cuts the panes out of the window that draws the dividers. With `planned`
+/// the dividers can be drawn in their new places before a pane leaves one.
+fn updateChromeRegionFor(self: *Window, panes: ChromePanes) void {
     const parent = self.hwnd orelse return;
     const chrome = self.chrome_hwnd orelse return;
     var client: w32.RECT = undefined;
@@ -2375,7 +2420,15 @@ fn updateChromeRegion(self: *Window) void {
             return;
         }
     }
-    if (self.tab_count > 0) {
+    if (self.tab_count > 0 and panes == .planned) {
+        var holes: ChromeHoles = .{ .region = region };
+        const tree = self.tab_trees[self.active_tab];
+        self.layoutNode(tree, .root, self.surfaceRect(), true, .{ .exclude = &holes });
+        if (holes.failed) {
+            log.warn("could not exclude planned composition child region", .{});
+            return;
+        }
+    } else if (self.tab_count > 0) {
         const displayed = self.displayedTabIndex() orelse self.active_tab;
         const tree = self.tab_trees[displayed];
         var it = tree.iterator();
@@ -2457,16 +2510,81 @@ fn updateChromeRegion(self: *Window) void {
     _ = w32.InvalidateRect(chrome, null, 1);
 }
 
-fn layoutNode(self: *Window, tree: SplitTree(Surface), handle: SplitTree(Surface).Node.Handle, rect: w32.RECT, show: bool) void {
+const LayoutPhase = union(enum) {
+    /// Make each pane hold a picture that covers its old and its new
+    /// window. See Surface.beginResize.
+    hold: *LayoutHeld,
+    /// Move the panes that grow, once they have that picture.
+    grow,
+    /// Move every pane to its place.
+    place,
+    /// Let the pictures have the size of their windows again.
+    release,
+    /// Move nothing: cut the place of every pane out of a region.
+    exclude: *ChromeHoles,
+};
+
+const LayoutHeld = struct {
+    /// A pane holds a picture.
+    any: bool = false,
+    /// A picture gets smaller at the release.
+    shrinks: bool = false,
+};
+
+const ChromeHoles = struct {
+    region: w32.HRGN,
+    failed: bool = false,
+
+    fn exclude(self: *ChromeHoles, rect: w32.RECT) void {
+        const hole = w32.CreateRectRgn(rect.left, rect.top, rect.right, rect.bottom) orelse {
+            self.failed = true;
+            return;
+        };
+        defer _ = w32.DeleteObject(hole);
+        if (w32.CombineRgn(self.region, self.region, hole, w32.RGN_DIFF) == 0) self.failed = true;
+    }
+};
+
+/// How long the layout waits for the frame of a pane that grows, so that a
+/// renderer that is busy delays the layout but never stops it.
+const grow_frame_timeout_ms = 50;
+
+fn layoutNode(
+    self: *Window,
+    tree: SplitTree(Surface),
+    handle: SplitTree(Surface).Node.Handle,
+    rect: w32.RECT,
+    show: bool,
+    phase: LayoutPhase,
+) void {
     if (handle.idx() >= tree.nodes.len) return;
     switch (tree.nodes[handle.idx()]) {
         .leaf => |view| {
-            if (show) view.setVisible(self.isVisible());
-            if (view.hwnd) |h| {
-                const w = @max(rect.right - rect.left, 1);
-                const ht = @max(rect.bottom - rect.top, 1);
-                _ = w32.MoveWindow(h, rect.left, rect.top, @intCast(w), @intCast(ht), @intFromBool(show));
-                if (show) _ = w32.ShowWindow(h, w32.SW_SHOW);
+            const w: u32 = @intCast(@max(rect.right - rect.left, 1));
+            const ht: u32 = @intCast(@max(rect.bottom - rect.top, 1));
+            switch (phase) {
+                .hold => |held| {
+                    if (view.beginResize(w, ht)) held.shrinks = true;
+                    if (view.heldSize() != null) held.any = true;
+                },
+                .grow => if (view.heldSize() != null and view.growsTo(w, ht)) {
+                    view.waitForHeldFrame(grow_frame_timeout_ms);
+                    if (view.hwnd) |h| _ = w32.MoveWindow(h, rect.left, rect.top, @intCast(w), @intCast(ht), 1);
+                },
+                .release => view.endResize(),
+                .exclude => |holes| holes.exclude(.{
+                    .left = rect.left,
+                    .top = rect.top,
+                    .right = rect.left + @as(i32, @intCast(w)),
+                    .bottom = rect.top + @as(i32, @intCast(ht)),
+                }),
+                .place => {
+                    if (show) view.setVisible(self.isVisible());
+                    if (view.hwnd) |h| {
+                        _ = w32.MoveWindow(h, rect.left, rect.top, @intCast(w), @intCast(ht), @intFromBool(show));
+                        if (show) _ = w32.ShowWindow(h, w32.SW_SHOW);
+                    }
+                },
             }
         },
         .split => |s| {
@@ -2476,15 +2594,15 @@ fn layoutNode(self: *Window, tree: SplitTree(Surface), handle: SplitTree(Surface
                 const split_x = rect.left + @as(i32, @intFromFloat(@as(f32, @floatCast(s.ratio)) * @as(f32, @floatFromInt(total_w))));
                 const left_rect = w32.RECT{ .left = rect.left, .top = rect.top, .right = split_x - @divTrunc(gap, 2), .bottom = rect.bottom };
                 const right_rect = w32.RECT{ .left = split_x + @divTrunc(gap + 1, 2), .top = rect.top, .right = rect.right, .bottom = rect.bottom };
-                self.layoutNode(tree, s.left, left_rect, show);
-                self.layoutNode(tree, s.right, right_rect, show);
+                self.layoutNode(tree, s.left, left_rect, show, phase);
+                self.layoutNode(tree, s.right, right_rect, show, phase);
             } else {
                 const total_h = rect.bottom - rect.top;
                 const split_y = rect.top + @as(i32, @intFromFloat(@as(f32, @floatCast(s.ratio)) * @as(f32, @floatFromInt(total_h))));
                 const top_rect = w32.RECT{ .left = rect.left, .top = rect.top, .right = rect.right, .bottom = split_y - @divTrunc(gap, 2) };
                 const bottom_rect = w32.RECT{ .left = rect.left, .top = split_y + @divTrunc(gap + 1, 2), .right = rect.right, .bottom = rect.bottom };
-                self.layoutNode(tree, s.left, top_rect, show);
-                self.layoutNode(tree, s.right, bottom_rect, show);
+                self.layoutNode(tree, s.left, top_rect, show, phase);
+                self.layoutNode(tree, s.right, bottom_rect, show, phase);
             }
         },
     }
@@ -2551,6 +2669,9 @@ fn paintDividerNode(self: *Window, hdc: w32.HDC, tree: SplitTree(Surface), handl
 const DividerHit = struct {
     handle: SplitTree(Surface).Node.Handle,
     layout: SplitTree(Surface).Split.Layout,
+    /// The area the split divides. Its ratio is a fraction of this area,
+    /// which is the whole terminal area only for the outermost split.
+    rect: w32.RECT,
 };
 
 fn hitTestDivider(self: *Window, x: i32, y: i32) ?DividerHit {
@@ -2581,7 +2702,7 @@ fn hitTestDividerNode(
                 const total_w = rect.right - rect.left;
                 const split_x = rect.left + @as(i32, @intFromFloat(@as(f32, @floatCast(s.ratio)) * @as(f32, @floatFromInt(total_w))));
                 if (x >= split_x - hit_area and x <= split_x + hit_area and y >= rect.top and y <= rect.bottom) {
-                    return .{ .handle = handle, .layout = .horizontal };
+                    return .{ .handle = handle, .layout = .horizontal, .rect = rect };
                 }
                 const left_rect = w32.RECT{ .left = rect.left, .top = rect.top, .right = split_x - @divTrunc(gap, 2), .bottom = rect.bottom };
                 const right_rect = w32.RECT{ .left = split_x + @divTrunc(gap + 1, 2), .top = rect.top, .right = rect.right, .bottom = rect.bottom };
@@ -2591,7 +2712,7 @@ fn hitTestDividerNode(
                 const total_h = rect.bottom - rect.top;
                 const split_y = rect.top + @as(i32, @intFromFloat(@as(f32, @floatCast(s.ratio)) * @as(f32, @floatFromInt(total_h))));
                 if (y >= split_y - hit_area and y <= split_y + hit_area and x >= rect.left and x <= rect.right) {
-                    return .{ .handle = handle, .layout = .vertical };
+                    return .{ .handle = handle, .layout = .vertical, .rect = rect };
                 }
                 const top_rect = w32.RECT{ .left = rect.left, .top = rect.top, .right = rect.right, .bottom = split_y - @divTrunc(gap, 2) };
                 const bottom_rect = w32.RECT{ .left = rect.left, .top = split_y + @divTrunc(gap + 1, 2), .right = rect.right, .bottom = rect.bottom };
@@ -2602,33 +2723,30 @@ fn hitTestDividerNode(
     }
 }
 
-fn startDividerDrag(self: *Window, handle: SplitTree(Surface).Node.Handle, layout: SplitTree(Surface).Split.Layout) void {
+fn startDividerDrag(self: *Window, hit: DividerHit) void {
     self.dragging_split = true;
-    self.drag_split_handle = handle;
-    self.drag_split_layout = layout;
-    self.drag_start_rect = self.surfaceRect();
+    self.drag_split_handle = hit.handle;
+    self.drag_split_layout = hit.layout;
+    self.drag_start_rect = hit.rect;
     if (self.hwnd) |hwnd| _ = w32.SetCapture(hwnd);
+}
+
+/// The ratio that puts the divider of a split occupying `rect` under the
+/// pointer.
+fn dividerRatio(rect: w32.RECT, layout: SplitTree(Surface).Split.Layout, x: i32, y: i32) f16 {
+    const start, const end, const pointer = switch (layout) {
+        .horizontal => .{ rect.left, rect.right, x },
+        .vertical => .{ rect.top, rect.bottom, y },
+    };
+    const total: f32 = @floatFromInt(@max(end - start, 1));
+    const pos: f32 = @floatFromInt(pointer - start);
+    return @floatCast(std.math.clamp(pos / total, 0.1, 0.9));
 }
 
 fn updateDividerDrag(self: *Window, x: i32, y: i32) void {
     if (!self.dragging_split) return;
-    const rect = self.drag_start_rect;
-    const handle = self.drag_split_handle;
-
-    const new_ratio: f16 = switch (self.drag_split_layout) {
-        .horizontal => ratio: {
-            const total: f32 = @floatFromInt(@max(rect.right - rect.left, 1));
-            const pos: f32 = @floatFromInt(x - rect.left);
-            break :ratio @floatCast(std.math.clamp(pos / total, 0.1, 0.9));
-        },
-        .vertical => ratio: {
-            const total: f32 = @floatFromInt(@max(rect.bottom - rect.top, 1));
-            const pos: f32 = @floatFromInt(y - rect.top);
-            break :ratio @floatCast(std.math.clamp(pos / total, 0.1, 0.9));
-        },
-    };
-
-    self.tab_trees[self.active_tab].resizeInPlace(handle, new_ratio);
+    const new_ratio = dividerRatio(self.drag_start_rect, self.drag_split_layout, x, y);
+    self.tab_trees[self.active_tab].resizeInPlace(self.drag_split_handle, new_ratio);
     self.layoutSplits();
 }
 
@@ -2636,6 +2754,100 @@ fn endDividerDrag(self: *Window) void {
     if (!self.dragging_split) return;
     self.dragging_split = false;
     _ = w32.ReleaseCapture();
+}
+
+test "a divider inside another split is dragged within the area of that split" {
+    const testing = std.testing;
+    const alloc = testing.allocator;
+    const Tree = SplitTree(Surface);
+    const class = std.unicode.utf8ToUtf16LeStringLiteral("STATIC");
+    const title = std.unicode.utf8ToUtf16LeStringLiteral("");
+    // Hidden test-owned HWNDs only: no foreground activation or global input.
+    const parent = w32.CreateWindowExW(0, class, title, 0, 0, 0, 900, 600, null, null, null, null) orelse return error.Win32Error;
+    defer _ = w32.DestroyWindow(parent);
+
+    var core: @import("../../App.zig") = undefined;
+    try core.init(alloc);
+    defer core.deinit();
+    var app: App = .{
+        .core_app = &core,
+        .hinstance = w32.GetModuleHandleW(null) orelse return error.Win32Error,
+        .config = try @import("../../config.zig").Config.default(alloc),
+    };
+    defer app.config.deinit();
+    app.config.@"window-show-tab-bar" = .never;
+    var window: Window = .{ .app = &app, .hwnd = parent };
+    defer for (window.tab_trees[0..window.tab_count]) |*tree| tree.deinit();
+
+    // (A | B) | C: the divider between A and B is inside the left half.
+    var panes: [3]*Surface = undefined;
+    for (&panes, 0..) |*pane, i| {
+        const child = w32.CreateWindowExW(0, class, title, w32.WS_CHILD, 0, 0, 120, 80, parent, null, null, null) orelse return error.Win32Error;
+        pane.* = try alloc.create(Surface);
+        pane.*.* = .{ .app = &app, .hwnd = child, .parent_window = &window };
+        var leaf = Tree.init(alloc, pane.*) catch |err| {
+            alloc.destroy(pane.*);
+            return err;
+        };
+        if (i == 0) {
+            window.tab_trees[0] = leaf;
+            window.tab_active_surface[0] = pane.*;
+            window.tab_count = 1;
+            continue;
+        }
+        defer leaf.deinit();
+        const tree = &window.tab_trees[0];
+        const split = try tree.split(alloc, .root, .right, 0.5, &leaf);
+        tree.deinit();
+        tree.* = split;
+    }
+    window.layoutSplits();
+
+    const Probe = struct {
+        fn rect(owner: w32.HWND, pane: *const Surface) !w32.RECT {
+            var result: w32.RECT = undefined;
+            if (w32.GetWindowRect(pane.hwnd.?, &result) == 0) return error.Win32Error;
+            var corners = [2]w32.POINT{
+                .{ .x = result.left, .y = result.top },
+                .{ .x = result.right, .y = result.bottom },
+            };
+            for (&corners) |*corner| if (w32.ScreenToClient(owner, corner) == 0) return error.Win32Error;
+            return .{ .left = corners[0].x, .top = corners[0].y, .right = corners[1].x, .bottom = corners[1].y };
+        }
+    };
+    const a, const b, const c = panes;
+    const area = window.surfaceRect();
+    const before_a = try Probe.rect(parent, a);
+    const before_b = try Probe.rect(parent, b);
+    const before_c = try Probe.rect(parent, c);
+    const inner = @divTrunc(before_a.right + before_b.left, 2);
+    const y = @divTrunc(area.top + area.bottom, 2);
+
+    const hit = window.hitTestDivider(inner, y) orelse return error.TestExpectedDivider;
+    try testing.expectEqual(Tree.Split.Layout.horizontal, hit.layout);
+    // The inner split fills the left half, not the whole window.
+    try testing.expectEqual(area.left, hit.rect.left);
+    try testing.expectEqual(before_b.right, hit.rect.right);
+    try testing.expect(hit.rect.right < area.right);
+
+    window.startDividerDrag(hit);
+    defer window.endDividerDrag();
+    window.updateDividerDrag(inner - 60, y);
+    const after_a = try Probe.rect(parent, a);
+    const after_b = try Probe.rect(parent, b);
+    const moved = @divTrunc(after_a.right + after_b.left, 2);
+    try testing.expect(@abs(moved - (inner - 60)) <= 2);
+    // Only the split that was dragged changed.
+    try testing.expectEqual(before_b.right, after_b.right);
+    try testing.expectEqual(before_c, try Probe.rect(parent, c));
+
+    // The outermost divider still uses the whole area.
+    const outer = @divTrunc(after_b.right + before_c.left, 2);
+    const outer_hit = window.hitTestDivider(outer, y) orelse return error.TestExpectedDivider;
+    try testing.expectEqual(area, outer_hit.rect);
+    try testing.expectEqual(@as(f16, 0.25), dividerRatio(.{ .left = 400, .top = 0, .right = 800, .bottom = 300 }, .horizontal, 500, 10));
+    try testing.expectEqual(@as(f16, 0.5), dividerRatio(.{ .left = 0, .top = 100, .right = 800, .bottom = 300 }, .vertical, 10, 200));
+    try testing.expectEqual(@as(f16, 0.9), dividerRatio(.{ .left = 400, .top = 0, .right = 800, .bottom = 300 }, .horizontal, 900, 10));
 }
 
 /// The number of panes `tree` lays out along `layout`, counted as
@@ -5285,7 +5497,7 @@ pub fn windowWndProc(
             const x: i32 = @as(i16, @truncate(lparam & 0xFFFF));
             const y: i32 = @as(i16, @truncate((lparam >> 16) & 0xFFFF));
             if (window.hitTestDivider(x, y)) |hit| {
-                window.startDividerDrag(hit.handle, hit.layout);
+                window.startDividerDrag(hit);
                 return 0;
             }
             if (y < window.tabBarHeight()) {

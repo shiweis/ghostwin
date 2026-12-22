@@ -105,8 +105,9 @@ function prompt {
         [Console]::Write("$Script:__ghostty_escape]133;D;$exitCode`a")
     }
 
-    # OSC 133;A — fresh line / new prompt.
-    [Console]::Write("$Script:__ghostty_escape]133;A`a")
+    # OSC 133;A — fresh line / new prompt. PowerShell does not redraw the
+    # prompt after a resize, so redraw=0 keeps the terminal from clearing it.
+    [Console]::Write("$Script:__ghostty_escape]133;A;redraw=0`a")
 
     # setupFeatures emits the configured blink state with the cursor feature.
     # Retain the bare name for manually configured older integrations.

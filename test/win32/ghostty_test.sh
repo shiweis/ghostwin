@@ -12,11 +12,11 @@ set -uo pipefail
 # Most legacy cases use desktop-global keyboard/mouse injection. Refuse them
 # before launching or cleaning up anything on a developer's shared desktop.
 case "${1:-all}" in
-    list|resize|window_properties|program_window_resize|tab_overview|reply_feedback|mouse_reporting|visibility|window_lifecycle|undo|scrollback_compression|injected_text|list_themes|accessibility|output_flood|toggle_opacity) ;;
+    list|resize|window_properties|program_window_resize|tab_overview|reply_feedback|mouse_reporting|visibility|window_lifecycle|undo|scrollback_compression|injected_text|list_themes|split_resize|accessibility|output_flood|toggle_opacity) ;;
     *)
         if [ "${GHOSTTY_TEST_ISOLATED_DESKTOP:-}" != "1" ]; then
             echo "Input tests require a dedicated desktop and GHOSTTY_TEST_ISOLATED_DESKTOP=1." >&2
-            echo "Safe cases: program_window_resize, tab_overview, reply_feedback, mouse_reporting, visibility, window_lifecycle, undo, scrollback_compression, injected_text, list_themes, accessibility, output_flood, resize, window_properties, toggle_opacity." >&2
+            echo "Safe cases: program_window_resize, tab_overview, reply_feedback, mouse_reporting, visibility, window_lifecycle, undo, scrollback_compression, injected_text, list_themes, split_resize, accessibility, output_flood, resize, window_properties, toggle_opacity." >&2
             exit 2
         fi
         ;;
@@ -45,6 +45,7 @@ list_tests() {
     echo "  scrollback_compression — Compare history memory, search, and rendered colors with compression on and off"
     echo "  injected_text      — Unicode packet (VK_PACKET) and posted characters reach the program once"
     echo "  list_themes        — The theme browser typed at a cmd or PowerShell prompt owns the keyboard"
+    echo "  split_resize       — Resizing panes keeps the prompt, follows the pointer and never shows the desktop"
     echo "  accessibility      — Screen reader text, events and focus changes through UI Automation"
     echo "  output_flood       — The window answers while a program changes titles, folders or progress nonstop"
     echo "  notifications      — Desktop notification via OSC 9"
@@ -1831,7 +1832,7 @@ run_test() {
         reply_feedback)      test_reply_feedback ;;
         mouse_reporting)     test_mouse_reporting ;;
         visibility)          test_visibility ;;
-        window_lifecycle|undo|scrollback_compression|injected_text|list_themes|accessibility|output_flood) test_window_case "$1" ;;
+        window_lifecycle|undo|scrollback_compression|injected_text|list_themes|split_resize|accessibility|output_flood) test_window_case "$1" ;;
         notifications)       test_notifications ;;
         window_size_config)  test_window_size_config ;;
         search)              test_search ;;
@@ -1901,6 +1902,7 @@ case "${1:-all}" in
         echo ""
         test_window_case injected_text
         test_window_case list_themes
+        test_window_case split_resize
         test_window_case accessibility
         test_window_case output_flood
         echo ""
