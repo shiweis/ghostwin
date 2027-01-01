@@ -1,9 +1,11 @@
 # Windows Distribution — Design
 
-**Status:** Design approved. Phases 1, 2 and 4 are done and phase 5 is
-prepared. Phase 3: SignPath Foundation accepted the project on 2026-12-21 and
+**Status:** Design approved. Phases 1, 2 and 4 are done. Phase 5:
+winget has GhostWin since 2026-12-30 and the Scoop pull request waits for a
+review. Phase 3: SignPath Foundation accepted the project on 2026-12-21 and
 the release workflow has the signing steps, switched off until the
-certificate is issued; the updater's publisher check is still to do.
+certificate is issued. The updater's publisher check was dropped (see
+"Verification").
 **Date:** 2026-12-14
 **Author:** Shiwei Song
 
@@ -537,11 +539,12 @@ The updater installs a download only if all of these hold:
 - The manifest's asset URL starts with
   `https://github.com/shiweis/ghostwin/releases/download/`.
 - The file's size and SHA-256 match the manifest.
-- From phase 3 on, when signed builds exist: on the stable channel, if the running `ghostwin.exe` has a valid
-  Authenticode signature, the installer has a valid signature from the same
-  subject. A signed stable build therefore never replaces itself with an
-  unsigned one. Tip builds are unsigned, so the tip channel relies on the
-  first two checks.
+
+(Changed on 2026-12-24.) A third check was planned for signed stable builds:
+refuse an installer that is not signed by the same publisher. It was dropped. It
+helps only against someone who controls the GitHub account, who could then also
+change the source, the download page and the tip builds. In return, a change of
+certificate would have stopped updates for every signed copy.
 
 Steps 4 to 7 run under a named mutex. A second GhostWin process that finds
 it held skips its own download, so two processes never run the installer at
@@ -591,8 +594,9 @@ and Scoop.
   version is accepted, a repository variable makes every published release do
   this by itself.
 - **Scoop:** uses the ZIP and is proposed directly to the Extras bucket, which
-  asks for 100 stars or 50 forks; the repository has 104 stars. Extras wants an
-  accepted package request before a pull request. The manifest sets `checkver` to
+  asks for 100 stars or 50 forks; the repository has 104 stars. Extras wants a
+  package request; in practice its maintainers review the pull request opened
+  beside it. The manifest sets `checkver` to
   the regex `win-v([\d.]+)`, because Scoop's default does not match the tag
   prefix; the bucket's automation then follows new releases. The manifest also
   writes the `package-manager` file. If Extras declines, the same manifest goes
@@ -657,10 +661,9 @@ so it runs on hosted runners.
   proved the rename on 2026-12-16; the phase 2 plan records the results.
 - **Signing approval.** SignPath Foundation may decline or take weeks.
   Nothing else waits on it; section 4 lists the paid alternatives.
-- **A different certificate later.** Signed stable builds refuse an
-  installer from another publisher. After a change of certificate, their
-  users get one failure notice that links to the release page and install
-  by hand once.
+- **A different certificate later.** Windows shows another publisher, and
+  SmartScreen reputation may have to build up again. Updates keep working,
+  because the updater does not check the publisher.
 - **The generated uninstaller.** Inno Setup signs its uninstaller only when
   signing runs during compilation, which a remote service may not allow.
   The phase 3 plan checks this; an unsigned uninstaller is acceptable.

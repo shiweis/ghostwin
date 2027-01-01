@@ -38,6 +38,17 @@ a SmartScreen warning the first time. To continue, choose "More info", then
 [Check the download](#check-a-download) first if you want to know where it was
 built.
 
+### With winget
+
+Run this in PowerShell or cmd:
+
+```powershell
+winget install --id shiweis.GhostWin --exact
+```
+
+winget downloads the same installer and runs it with its default options. It
+has stable releases only.
+
 ### With the portable ZIP
 
 1. Open the [latest release]({{latest_url}}) and download
@@ -137,11 +148,9 @@ it, and the [privacy policy](/privacy/) when {{name}} uses the network.
 
 ## Package managers
 
-These are planned and not available yet:
-
-- winget and Scoop listings
-
-The [roadmap]({{source_url}}/ROADMAP.md#distribution) tracks them.
+{{name}} is on [winget](#with-winget) as `shiweis.GhostWin`. A Scoop listing is
+planned and not available yet; the
+[roadmap]({{source_url}}/ROADMAP.md#distribution) tracks it.
 
 ## Build from source
 
