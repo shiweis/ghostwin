@@ -34,9 +34,9 @@ installer. Signing needs only phase 1.
   verify and install an update for an installed copy. Checking and notifying
   stays the default. Tip builds and stable releases since 1.4.2 have it.
 - [ ] **Phase 5: winget and Scoop.** List stable releases on both and keep the
-  listings current. The manifests for `shiweis.GhostWin` and `ghostwin` are
-  ready and tested in CI. They can be submitted once a stable release has the
-  installer. See [Package managers](DEVELOPMENT.md#package-managers).
+  listings current. winget has GhostWin as `shiweis.GhostWin` since 1.4.2. The
+  Scoop manifest, `ghostwin`, is submitted to the Extras bucket and waits for
+  a review. See [Package managers](DEVELOPMENT.md#package-managers).
 
 MSI, MSIX and Microsoft Store packages are not planned.
 

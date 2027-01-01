@@ -69,8 +69,9 @@ ZIP.
 
 ## Can I install it with winget, Scoop or an MSI?
 
-Not yet. winget and Scoop listings are planned. An MSI package is not. Until
-then, use the [installer or the portable ZIP](/download/).
+With winget, yes: run `winget install --id shiweis.GhostWin --exact`. A Scoop
+listing is planned; until then, use the [portable ZIP](/download/). An MSI
+package is not planned.
 
 ## Where is the configuration file?
 

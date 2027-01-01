@@ -94,6 +94,13 @@ GhostWin here" in the folder menu of File Explorer. Running a newer installer
 updates GhostWin without closing open sessions; they keep the old version
 until you close them.
 
+**winget:** install the same installer from a terminal. winget has stable
+releases only.
+
+```powershell
+winget install --id shiweis.GhostWin --exact
+```
+
 **Portable ZIP:** download `ghostwin-x64-<version>.zip`, extract it to any
 folder and run `ghostwin.exe`. Keep `ghostwin.exe`, `ghostwin.com`,
 `conpty.dll`, `OpenConsole.exe` and the `share\` folder together. GhostWin
@@ -123,8 +130,8 @@ open sessions keep running. For the portable ZIP, the notification opens the
 download page. Version 1.4.1 and earlier only notify. See
 [Windows updates](#windows-updates) for the settings.
 
-Code signing and winget and Scoop listings are
-[planned](ROADMAP.md#distribution); none of them is available yet.
+Code signing and a Scoop listing are [planned](ROADMAP.md#distribution) and not
+available yet.
 
 ### Code signing policy
 
@@ -303,8 +310,8 @@ PowerShell prompt injection, and hidden-window visibility. See the
 - Tab overview uses a searchable title list; live thumbnails are not implemented
 - Screen readers can read the visible terminal text since 1.4.2. Colors and
   other text styles are not reported
-- The installer and the portable ZIP are not code-signed; signing and winget and
-  Scoop listings are planned
+- The installer and the portable ZIP are not code-signed; signing and a Scoop
+  listing are planned
 - Command-line actions such as `ghostwin +list-themes` and `ghostwin +version`
   run through `ghostwin.com`, a console launcher beside `ghostwin.exe`, because
   PowerShell and cmd do not wait for a GUI program. Type `ghostwin` without

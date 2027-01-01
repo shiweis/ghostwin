@@ -459,9 +459,9 @@ gh workflow run windows-release.yml --ref <branch> -f signing-test=true
 
 ### Package managers
 
-Stable releases are to be listed as `shiweis.GhostWin` on winget and as
-`ghostwin` on Scoop. Neither is submitted yet. The README and the site name an
-install command only once it works.
+Stable releases are listed as `shiweis.GhostWin` on winget, since 1.4.2, and are
+to be listed as `ghostwin` on Scoop, where the first pull request waits for a
+review. The README and the site name an install command only once it works.
 
 `dist/windows/packaging/` has the templates and `build-manifests.ps1`, which
 fills them from a release's `update.json`. The **Windows Listings** workflow does
@@ -483,10 +483,15 @@ To list GhostWin for the first time, after a stable release with an installer:
    pull request asks for it. Once the package is accepted, set the repository
    variable `WINGET_SUBMIT` to `true`, and later releases are submitted by
    themselves.
-2. **Scoop:** open a package request in `ScoopInstaller/Extras`. Once it is
-   accepted, open a pull request that adds `ghostwin.json` from the artifact as
-   `bucket/ghostwin.json`, titled `ghostwin: Add version X.Y.Z`. The bucket finds
-   later releases by itself.
+2. **Scoop:** open a package request in `ScoopInstaller/Extras` and a pull
+   request that closes it and adds `ghostwin.json` from the artifact as
+   `bucket/ghostwin.json`, titled `ghostwin: Add version X.Y.Z`. Comment
+   `/verify` on it to start the bucket's checks. Maintainers review the pull
+   request and do not answer the package request first. The bucket finds later
+   releases by itself but changes only the version, the address and the hash;
+   any other change to the template needs a pull request there.
+   The first submission, 1.4.2, has `ghostwin.exe` as its `bin`, because that
+   release has no `ghostwin.com`. Change it after the next release.
 
 A published ZIP or installer must never be replaced: both listings pin its hash.
 
